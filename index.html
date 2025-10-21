@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0" />
+<title>Pixi v6 调试版 - 显示人脸测试</title>
+<style>
+  html,body {
+    margin:0;
+    height:100%;
+    background:#222;
+    overflow:hidden;
+    color:#fff;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  #log {
+    position:fixed;
+    top:10px;
+    left:10px;
+    background:rgba(0,0,0,0.7);
+    padding:10px;
+    border-radius:8px;
+    font-size:14px;
+    z-index:10;
+    max-width:60vw;
+    white-space:pre-line;
+  }
+</style>
+</head>
+<body>
+<div id="log">加载中...</div>
+
+<!-- ✅ 使用 Pixi v6.5.8（稳定版） -->
+<script src="https://pixijs.download/v6.5.8/pixi.min.js"></script>
+<script>
+const app = new PIXI.Application({
+  resizeTo: window,
+  backgroundColor: 0x222222,
+  antialias: true,
+  resolution: window.devicePixelRatio || 1,
+  autoDensity: true
+});
+document.body.appendChild(app.view);
+
+const log = document.getElementById("log");
+function logMsg(msg) {
+  log.innerText += "\n" + msg;
+  console.log(msg);
+}
+
+let face, frame, tex;
+
+// 加载图片
+PIXI.Loader.shared.add("face", "./assets/face-base.png").load((loader, resources) => {
+  tex = resources.face.texture;
+  if (!tex) {
+    logMsg("❌ 未找到图片，请确认路径 /assets/face-base.png");
+    return;
+  }
+  logMsg(`✅ 已加载: face-base.png (${tex.width}×${tex.height})`);
+
+  // 创建人脸
+  face = new PIXI.Sprite(tex);
+  face.anchor.set(0.5);
+
+  // 添加边框
+  frame = new PIXI.Graphics();
+  frame.lineStyle(3, 0x00ff00, 1)
+       .drawRect(-tex.width / 2, -tex.height / 2, tex.width, tex.height);
+  face.addChild(frame);
+
+  app.stage.addChild(face);
+
+  // 红色十字
+  const cross = new PIXI.Graphics();
+  cross.lineStyle(2, 0xff0000, 1)
+       .moveTo(-100, 0).lineTo(100, 0)
+       .moveTo(0, -100).lineTo(0, 100);
+  app.stage.addChild(cross);
+
+  // 居中 + 缩放函数
+  const centerFace = () => {
+    // 使用 renderer.screen 保证实时窗口大小正确
+    const w = app.renderer.screen.width;
+    const h = app.renderer.screen.height;
+    const scale = (Math.min(w, h) * 0.6) / tex.width;
+    face.scale.set(scale);
+    face.position.set(w / 2, h / 2);
+    cross.position.set(w / 2, h / 2);
+    logMsg(`🎯 居中显示 (${Math.round(w/2)}, ${Math.round(h/2)}), 缩放=${scale.toFixed(2)}`);
+  };
+
+  // 初始延迟一点执行，保证 resize 完成
+  setTimeout(centerFace, 50);
+
+  // 每次窗口变化都更新
+  window.addEventListener("resize", centerFace);
+});
+</script>
+</body>
+</html>

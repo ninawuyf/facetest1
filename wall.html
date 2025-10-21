@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>展示端 - 组合五官表情</title>
+<style>body{margin:0;overflow:hidden;background:#000;}</style>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script type="module">
+import { db } from "./scripts/firebaseConfig.js";
+import { collection, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+let scene, camera, renderer;
+let seatData=[], currentIndex=0, cameraDirection=1;
+scene=new THREE.Scene();
+const bgTexture = new THREE.TextureLoader().load("metro-bg.png");
+scene.background = bgTexture;
+camera=new THREE.PerspectiveCamera(45,window.innerWidth/window.innerHeight,0.1,100);
+camera.position.set(0,0,18);
+renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth,window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// 背景
+const bgTex=new THREE.TextureLoader().load("assets/metro-bg.png");
+const bg=new THREE.Mesh(new THREE.PlaneGeometry(50,12),new THREE.MeshBasicMaterial({map:bgTex}));
+bg.position.set(0,-1,-6);
+scene.add(bg);
+
+// 光照
+scene.add(new THREE.AmbientLight(0xffffff,0.7));
+
+// 人脸和五官贴图
+const baseTex=new THREE.TextureLoader().load("assets/face-base.png");
+const eyesTex=new THREE.TextureLoader().load("assets/eyes.png");
+const browsTex=new THREE.TextureLoader().load("assets/eyebrows.png");
+const mouthTex=new THREE.TextureLoader().load("assets/mouth.png");
+
+// 获取座位
+fetch("assets/seat-map.json").then(r=>r.json()).then(d=>{seatData=d;initFirestore();});
+
+function initFirestore(){
+  const q=query(collection(db,"faces"),orderBy("timestamp"));
+  onSnapshot(q,(snapshot)=>{
+    snapshot.docChanges().forEach(change=>{
+      if(change.type==="added"){
+        const d=change.doc.data();
+        addPassenger(d);
+      }
+    });
+  });
+}
+
+function addPassenger(data){
+  const seat=seatData[currentIndex%seatData.length];
+  currentIndex++;
+
+  const base=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshBasicMaterial({map:baseTex,transparent:true}));
+  base.position.set(seat.x,seat.y,0);
+  scene.add(base);
+
+  const parts=[["eyes",eyesTex],["brows",browsTex],["mouth",mouthTex]];
+  parts.forEach(([key,tex])=>{
+    const p=data[key];
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(2,0.5),new THREE.MeshBasicMaterial({map:tex,transparent:true}));
+    mesh.position.set(seat.x+(p.x-window.innerWidth/2)/200, seat.y-(p.y-window.innerHeight/2)/200, 0.01);
+    scene.add(mesh);
+  });
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  camera.position.x+=0.02*cameraDirection;
+  if(camera.position.x>5||camera.position.x<-5){cameraDirection*=-1;}
+  renderer.render(scene,camera);
+}
+animate();
+</script>
+</head>
+<body></body>
+</html>
